@@ -111,7 +111,7 @@
   var lastSent = "";
   var rfqOpen = function (focusList, photo) {
     if (!dlg || !dlg.showModal) return;
-    loadX();   // список, вставленный в окне, разбираем и по каталогу DINSE
+    loadX();   // список, вставленный в окне, разбираем и по разделу DINSE
     $("[data-rfq-main]", dlg).hidden = false; $("[data-rfq-foot]", dlg).hidden = false; $("[data-rfq-done]", dlg).hidden = true;
     var last = $("[data-rfq-last]", dlg);
     if (last) {
@@ -156,7 +156,7 @@
         if (!p || lines.length >= 3) return;
         if (p[1].length === 1) {
           var pa = p[1][0][0];
-          if (!inRfq(pa)) lines.push("<p><span>К " + (p[0] === "сопло" ? "электроду" : "соплу") + ' <b class="' + cc(x.a) + '">' + esc(x.a) + "</b> по каталогу идёт " + esc(p[0]) + ' <b class="' + cc(pa) + '">' + esc(pa) +
+          if (!inRfq(pa)) lines.push("<p><span>К " + (p[0] === "сопло" ? "электроду" : "соплу") + ' <b class="' + cc(x.a) + '">' + esc(x.a) + "</b> в паре идёт " + esc(p[0]) + ' <b class="' + cc(pa) + '">' + esc(pa) +
             '</b></span><button type="button" data-sug-add="' + esc(pa) + '" data-sug-role="' + esc(p[0]) + '" data-sug-q="' + x.q + '">Добавить, ' + x.q + " шт.</button></p>");
         } else if (!p[1].some(function (c) { return inRfq(c[0]); })) {
           lines.push("<p><span>" + (p[0] === "сопло" ? "Сопло" : "Электрод") + ' к <b class="' + cc(x.a) + '">' + esc(x.a) + '</b> зависит от тока резки</span><a href="' + ROOT + "plazma/" + IDX + '#podbor">Подобрать</a></p>');
@@ -215,16 +215,16 @@
     return INDEX;
   };
   var catOf = function (art) { return index()[sq(art)] || null; };
-  // ---------- каталоги производителей (DINSE): свой файл, грузим, когда начали искать или вставлять список ----------
+  // ---------- раздел DINSE: его позиции лежат своим файлом, грузим, когда начали искать или вставлять список ----------
   // window.CATX — как window.CAT, плюс якорь строки и фото: [артикул, название, "", [обозначение], страница, якорь, фото]
-  var XQ = null, XFAIL = false, XIDX = null;
+  var XQ = null, XFAIL = false, XIDX = null, XALL = null;
   var loadX = function (cb) {
     if (window.CATX || XFAIL) { if (cb) cb(); return; }
     if (XQ) { if (cb) XQ.push(cb); return; }
     XQ = cb ? [cb] : [];
     var s = document.createElement("script");
     s.src = ROOT + "assets/dinse.js"; s.async = true;
-    var done = function () { INDEX = null; XIDX = null; var q = XQ; XQ = null; q.forEach(function (f) { f(); }); };
+    var done = function () { INDEX = null; XIDX = null; XALL = null; var q = XQ; XQ = null; q.forEach(function (f) { f(); }); };
     s.onload = done;
     s.onerror = function () { XFAIL = true; done(); };
     document.head.appendChild(s);
@@ -245,6 +245,13 @@
     XIDX = window.CATX.filter(function (c) { return !have[sq(c[0])]; }).map(mkHit);
     return XIDX;
   };
+  // на странице раздела DINSE ищем по всем его позициям: и с карточкой, и без
+  var xAll = function () {
+    if (XALL || !window.CATX) return XALL || [];
+    XALL = window.CATX.map(mkHit);
+    return XALL;
+  };
+  var fmt = function (n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0"); };
   var hrefOf = function (it) { return it.url ? ROOT + it.url + IDX + (it.anc ? "#" + it.anc : "") : ROOT + "katalog/" + IDX + "?q=" + encodeURIComponent(it.art); };
   var QTY = /^[-—–xх*×]?\d{1,6}$/;
   // одна строка списка -> одна или несколько позиций {it, q, raw}
@@ -686,7 +693,7 @@
       var words = wordsOf(raw), fl = flat(raw), hits = [], i;
       for (i = 0; i < idx.length && hits.length < 6; i++) if (isHit(idx[i], words, fl)) hits.push(idx[i]);
       if (hits.length < 6) {
-        // каталог DINSE подгружается с первым поиском: подсказки дорисуем, когда он придёт
+        // позиции DINSE подгружаются с первым поиском: подсказки дорисуем, когда они придут
         if (!window.CATX && !XFAIL) loadX(function () { if (input.value.trim() === raw && !box.hidden) draw(); });
         var xi = xIdx();
         for (i = 0; i < xi.length && hits.length < 6; i++) if (isHit(xi[i], words, fl)) hits.push(xi[i]);
@@ -741,13 +748,13 @@
   if (list) {
     var q = $("[data-q]"), count = $("[data-count]"), empty = $("[data-empty]"), fh = $("[data-found]");
     var xbox = $("[data-xres]"), spisok = $("#spisok"), lastShown = 0;
-    // что нашлось в каталоге DINSE: строки ведут к своей строке таблицы семейства
+    // что нашлось среди позиций DINSE: строки ведут к своей строке таблицы на странице группы
     var drawX = function () {
       if (!xbox) return;
       var raw = q.value.trim();
       if (!raw) { xbox.hidden = true; if (spisok) spisok.hidden = false; return; }
       if (!window.CATX && !XFAIL) { loadX(drawX); return; }
-      var words = wordsOf(raw), fl = flat(raw), xi = xIdx(), hits = [], MAX = 60;
+      var words = wordsOf(raw), fl = flat(raw), xi = xbox.hasAttribute("data-xall") ? xAll() : xIdx(), hits = [], MAX = 60;
       for (var i = 0; i < xi.length; i++) if (isHit(xi[i], words, fl)) hits.push(xi[i]);
       xbox.hidden = !hits.length;
       if (spisok) spisok.hidden = !lastShown && hits.length > 0;
@@ -775,7 +782,7 @@
       // артикул с пробелами («041 802») ищем ещё и слитно
       var joined = nrm(raw).replace(/[^0-9a-zа-я]/g, "");
       $$(".grp", list).forEach(function (g) {
-        var n = 0;
+        var n = 0, vis = 0;
         $$(".row", g).forEach(function (r) {
           var hay = r._h || (r._h = nrm(r.getAttribute("data-s"))), flatHay = r._f || (r._f = hay.replace(/[^0-9a-zа-я ]/g, "")), ok = true;
           var ra = (r.getAttribute("data-amps") || "").trim();
@@ -790,14 +797,18 @@
           if (ok && state.amp) ok = (" " + r.getAttribute("data-amps") + " ").indexOf(" " + state.amp + " ") > -1;
           if (ok && state.metal) ok = (" " + r.getAttribute("data-metal") + " ").indexOf(" " + state.metal + " ") > -1;
           if (ok && state.two) ok = r.hasAttribute("data-two");
-          r.hidden = !ok; if (ok) n++;
+          r.hidden = !ok;
+          // строка может стоять за несколько позиций (группа изделий в разделе DINSE): их число в data-n
+          if (ok) { vis++; n += r.hasAttribute("data-n") ? +r.getAttribute("data-n") : 1; }
         });
-        g.hidden = !n; shown += n;
-        var hn = $("h2 .num", g); if (hn) hn.textContent = n;   // число в заголовке группы — сколько строк видно сейчас
+        $$("[data-sub]", g).forEach(function (s) { s.hidden = !$(".row:not([hidden])", s); });   // подзаголовок без строк не показываем
+        g.hidden = !vis; shown += vis; g._n = n;
+        var hn = $("h2 .num", g); if (hn) hn.textContent = fmt(n);   // число в заголовке группы — сколько позиций видно сейчас
       });
-      $$(".toc a").forEach(function (a) { var g = $(a.getAttribute("href")); if (!g) return; var nv = g.hidden ? 0 : $$(".row:not([hidden])", g).length, s = $(".num", a); a.hidden = !nv; if (s) s.textContent = nv; });
+      $$(".toc a").forEach(function (a) { var g = $(a.getAttribute("href")); if (!g) return; var s = $(".num", a); a.hidden = g.hidden; if (s) s.textContent = fmt(g._n || 0); });
       var rs = $("[data-reset]"); if (rs) rs.hidden = !(q.value.trim() || state.amp || state.metal || state.two);
-      count.textContent = shown + " " + forms(shown, "позиция", "позиции", "позиций");
+      var unit = (list.getAttribute("data-unit") || "позиция|позиции|позиций").split("|");
+      count.textContent = fmt(shown) + " " + forms(shown, unit[0], unit[1], unit[2]);
       empty.hidden = shown > 0;
       lastShown = shown;
       if (!shown) {
@@ -811,6 +822,17 @@
       drawX();
     };
     q.addEventListener("input", apply);
+    // строка поиска, которая отбирает список на этой же странице: Enter никуда не уводит, а показывает результат
+    $$("form[data-live]").forEach(function (f) {
+      f.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var t = document.getElementById(f.getAttribute("data-live"));
+        if (t) t.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+    $$("[data-eg]").forEach(function (b) {
+      b.addEventListener("click", function (ev) { ev.preventDefault(); q.value = b.getAttribute("data-eg"); apply(); q.focus(); });
+    });
     var reset = $("[data-reset]");
     if (reset) reset.addEventListener("click", function () {
       q.value = ""; state.amp = ""; state.metal = ""; state.two = false;
@@ -843,7 +865,7 @@
       $$("[data-browse]").forEach(function (el) { el.hidden = true; });
       $$("[data-search-only]").forEach(function (el) { el.hidden = false; });
       document.title = "«" + qs + "» — поиск — ИнКрафт";   // на странице каталога список виден только при поиске
-      fh.hidden = false;
+      if (fh) fh.hidden = false;
       var hq = $("#hq"); if (hq) hq.value = qs;
       apply();
     }
@@ -962,7 +984,7 @@
     requestAnimationFrame(tick);
   });
 
-  // ---------- фото из каталога крупнее ----------
+  // ---------- фото крупнее ----------
   var zoom = $("#zoom");
   if (zoom && zoom.showModal) {
     document.addEventListener("click", function (e) {

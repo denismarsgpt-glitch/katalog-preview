@@ -111,6 +111,7 @@
   var lastSent = "";
   var rfqOpen = function (focusList, photo) {
     if (!dlg || !dlg.showModal) return;
+    loadX();   // список, вставленный в окне, разбираем и по каталогу DINSE
     $("[data-rfq-main]", dlg).hidden = false; $("[data-rfq-foot]", dlg).hidden = false; $("[data-rfq-done]", dlg).hidden = true;
     var last = $("[data-rfq-last]", dlg);
     if (last) {
@@ -210,10 +211,41 @@
   var index = function () {
     if (INDEX) return INDEX;
     INDEX = {};
-    CAT.forEach(function (it) { [it[0], it[2]].concat(it[3] || []).forEach(function (a) { var k = sq(a); if (k.length > 3 && !INDEX[k]) INDEX[k] = it; }); });
+    CAT.concat(window.CATX || []).forEach(function (it) { [it[0], it[2]].concat(it[3] || []).forEach(function (a) { var k = sq(a); if (k.length > 3 && !INDEX[k]) INDEX[k] = it; }); });
     return INDEX;
   };
   var catOf = function (art) { return index()[sq(art)] || null; };
+  // ---------- каталоги производителей (DINSE): свой файл, грузим, когда начали искать или вставлять список ----------
+  // window.CATX — как window.CAT, плюс якорь строки и фото: [артикул, название, "", [обозначение], страница, якорь, фото]
+  var XQ = null, XFAIL = false, XIDX = null;
+  var loadX = function (cb) {
+    if (window.CATX || XFAIL) { if (cb) cb(); return; }
+    if (XQ) { if (cb) XQ.push(cb); return; }
+    XQ = cb ? [cb] : [];
+    var s = document.createElement("script");
+    s.src = ROOT + "assets/dinse.js"; s.async = true;
+    var done = function () { INDEX = null; XIDX = null; var q = XQ; XQ = null; q.forEach(function (f) { f(); }); };
+    s.onload = done;
+    s.onerror = function () { XFAIL = true; done(); };
+    document.head.appendChild(s);
+  };
+  var flat = function (s) { return nrm(s).replace(/[^0-9a-zа-я]/g, ""); };
+  var mkHit = function (c) {
+    var al = (c[3] || []).join(" "), hay = nrm(c[0] + " " + c[1] + " " + (c[2] || "") + " " + al);
+    return { art: c[0], name: c[1], url: c[4] || "", anc: c[5] || "", img: c[6] || "", hay: hay, fh: hay.replace(/[^0-9a-zа-я ]/g, ""), f: flat(c[0]) + " " + flat(c[2]) + " " + flat(al) };
+  };
+  var isHit = function (it, words, fl) {
+    return (words.length && words.every(function (w) { return wordHit(it.hay, it.fh, w); })) || (fl.length > 2 && /\d/.test(fl) && it.f.indexOf(fl) > -1);
+  };
+  // позиции DINSE без своей карточки: у тех, что с карточкой, поиск ведёт в карточку
+  var xIdx = function () {
+    if (XIDX || !window.CATX) return XIDX || [];
+    var have = {};
+    CAT.forEach(function (c) { have[sq(c[0])] = 1; });
+    XIDX = window.CATX.filter(function (c) { return !have[sq(c[0])]; }).map(mkHit);
+    return XIDX;
+  };
+  var hrefOf = function (it) { return it.url ? ROOT + it.url + IDX + (it.anc ? "#" + it.anc : "") : ROOT + "katalog/" + IDX + "?q=" + encodeURIComponent(it.art); };
   var QTY = /^[-—–xх*×]?\d{1,6}$/;
   // одна строка списка -> одна или несколько позиций {it, q, raw}
   // «220352 20», «220352	20» (Excel), «220352,20» (CSV), «041 802 5», «Электрод 220352 - 20шт», «1. 42,0001,6467 100», «220352 220354»
@@ -312,7 +344,7 @@
     var text = (e.clipboardData || window.clipboardData).getData("text") || "";
     if (text.split(/\r?\n/).filter(function (l) { return l.trim(); }).length < 2) return;
     e.preventDefault();
-    var r = bulkAdd(text); say(r.text); rfqOpen();
+    loadX(function () { var r = bulkAdd(text); say(r.text); rfqOpen(); });
   });
 
   document.addEventListener("click", function (e) {
@@ -354,9 +386,11 @@
     var free = $("[data-rfq-free]", dlg);
     free.addEventListener("submit", function (e) {
       e.preventDefault();
-      var r = bulkAdd(free.elements.free.value);
-      $("[data-rfq-bulk-msg]", dlg).textContent = r.text;
-      if (r.total) free.elements.free.value = "";
+      loadX(function () {
+        var r = bulkAdd(free.elements.free.value);
+        $("[data-rfq-bulk-msg]", dlg).textContent = r.text;
+        if (r.total) free.elements.free.value = "";
+      });
     });
     // поля формы переживают переход на другую страницу, как и позиции
     var KEYF = "inkraft-rfq-form-v1", rf = $("[data-rfq-form]", dlg), KEEP = ["phone", "email", "name", "company", "note"];
@@ -435,7 +469,7 @@
       msg.classList.remove("is-err");
       if (f.getAttribute("data-bulk-form") === "note") {
         var note = $("#r-note", dlg); note.value = text.replace(/\s+/g, " ").trim(); say("Описание перенесено в комментарий к запросу"); rfqOpen();
-      } else { var r = bulkAdd(text); msg.textContent = r.text; say(r.text); if (r.total) { f.elements.need.value = ""; rfqOpen(); } }
+      } else loadX(function () { var r = bulkAdd(text); msg.textContent = r.text; say(r.text); if (r.total) { f.elements.need.value = ""; rfqOpen(); } });
     });
   });
   // в макете у большинства позиций нет своей страницы: ссылка не должна бросать в начало
@@ -640,11 +674,7 @@
   $$("[data-suggest]").forEach(function (form) {
     var input = $("input[type=search]", form), box = $("[data-sug]", form);
     if (!input || !box || !window.CAT) return;
-    var flat = function (s) { return nrm(s).replace(/[^0-9a-zа-я]/g, ""); };
-    var idx = window.CAT.map(function (c) {
-      var al = (c[3] || []).join(" "), hay = nrm(c[0] + " " + c[1] + " " + (c[2] || "") + " " + al);
-      return { art: c[0], name: c[1], url: c[4] || "", hay: hay, fh: hay.replace(/[^0-9a-zа-я ]/g, ""), f: flat(c[0]) + " " + flat(c[2]) + " " + flat(al) };
-    });
+    var idx = window.CAT.map(mkHit);
     var quick = '<p class="sug-h">Можно и так</p>' +
       '<a class="sug-act" href="#zapros-list" data-bulk-focus>Вставить список артикулов: разберём и положим в запрос</a>' +
       '<a class="sug-act" href="#zapros-list">Прислать фото шильдика или детали</a>';
@@ -653,14 +683,16 @@
     var draw = function () {
       var raw = input.value.trim();
       if (!raw) { box.innerHTML = quick; open(); return; }
-      var words = wordsOf(raw), fl = flat(raw), hits = [];
-      for (var i = 0; i < idx.length && hits.length < 6; i++) {
-        var it = idx[i];
-        var ok = (words.length && words.every(function (w) { return wordHit(it.hay, it.fh, w); })) || (fl.length > 2 && /\d/.test(fl) && it.f.indexOf(fl) > -1);
-        if (ok) hits.push(it);
+      var words = wordsOf(raw), fl = flat(raw), hits = [], i;
+      for (i = 0; i < idx.length && hits.length < 6; i++) if (isHit(idx[i], words, fl)) hits.push(idx[i]);
+      if (hits.length < 6) {
+        // каталог DINSE подгружается с первым поиском: подсказки дорисуем, когда он придёт
+        if (!window.CATX && !XFAIL) loadX(function () { if (input.value.trim() === raw && !box.hidden) draw(); });
+        var xi = xIdx();
+        for (i = 0; i < xi.length && hits.length < 6; i++) if (isHit(xi[i], words, fl)) hits.push(xi[i]);
       }
       var rows = hits.map(function (it) {
-        return '<div class="sug-row"><a href="' + (it.url ? ROOT + it.url + IDX : ROOT + "katalog/" + IDX + "?q=" + encodeURIComponent(it.art)) + '"><b class="' + cc(it.art) + '">' + esc(it.art) + "</b><span>" + esc(it.name) + "</span></a>" +
+        return '<div class="sug-row"><a href="' + hrefOf(it) + '"><b class="' + cc(it.art) + '">' + esc(it.art) + "</b><span>" + esc(it.name) + "</span></a>" +
           '<button type="button" data-add="' + esc(it.art) + '" data-name="' + esc(it.name) + '">В запрос</button></div>';
       }).join("");
       var foot = hits.length
@@ -671,6 +703,7 @@
       open();
     };
     input.addEventListener("input", draw);
+    input.addEventListener("focus", function () { loadX(); });
     var quiet = false;      // Esc возвращает фокус в поле, но подсказки при этом не открывает заново
     input.addEventListener("focus", function () { if (!quiet) draw(); });
     // с клавиатуры: стрелка вниз ведёт из поля в подсказки и дальше по ним, вверх — обратно; Esc закрывает и возвращает в поле
@@ -707,6 +740,28 @@
   var list = $("[data-list]");
   if (list) {
     var q = $("[data-q]"), count = $("[data-count]"), empty = $("[data-empty]"), fh = $("[data-found]");
+    var xbox = $("[data-xres]"), spisok = $("#spisok"), lastShown = 0;
+    // что нашлось в каталоге DINSE: строки ведут к своей строке таблицы семейства
+    var drawX = function () {
+      if (!xbox) return;
+      var raw = q.value.trim();
+      if (!raw) { xbox.hidden = true; if (spisok) spisok.hidden = false; return; }
+      if (!window.CATX && !XFAIL) { loadX(drawX); return; }
+      var words = wordsOf(raw), fl = flat(raw), xi = xIdx(), hits = [], MAX = 60;
+      for (var i = 0; i < xi.length; i++) if (isHit(xi[i], words, fl)) hits.push(xi[i]);
+      xbox.hidden = !hits.length;
+      if (spisok) spisok.hidden = !lastShown && hits.length > 0;
+      if (!hits.length) return;
+      $("[data-xres-n]", xbox).textContent = hits.length;
+      $("[data-xres-list]", xbox).innerHTML = hits.slice(0, MAX).map(function (it) {
+        return '<div class="row row-buy row-x"><span class="row-ico">' + (it.img ? '<img src="' + ROOT + "assets/img/dinse/" + esc(it.img) + '" alt="" loading="lazy">' : "") + "</span>" +
+          '<span class="row-code"><span class="row-art' + (cc(it.art) === "num" ? "" : " txt") + '">' + esc(it.art) + "</span></span>" +
+          '<span class="row-name"><a href="' + hrefOf(it) + '">' + esc(it.name) + "</a></span><span class=\"row-side\">DINSE</span>" +
+          '<span class="addbox"><input class="addq" type="number" min="1" value="1" inputmode="numeric" aria-label="Количество, шт."><button type="button" class="add" data-add="' +
+          esc(it.art) + '" data-name="' + esc(it.name) + '">В запрос</button></span></div>';
+      }).join("") + (hits.length > MAX ? '<p class="xres-more">Показаны первые ' + MAX + " из " + hits.length + ". Уточните запрос: добавьте обозначение или размер.</p>" : "");
+      rfqDraw();
+    };
     var state = { amp: "", two: false, metal: "" };
     var has = wordHit;
     var apply = function () {
@@ -744,6 +799,7 @@
       var rs = $("[data-reset]"); if (rs) rs.hidden = !(q.value.trim() || state.amp || state.metal || state.two);
       count.textContent = shown + " " + forms(shown, "позиция", "позиции", "позиций");
       empty.hidden = shown > 0;
+      lastShown = shown;
       if (!shown) {
         var addBtn = $("[data-empty-add]", empty), known = raw ? catOf(raw) : null;
         $("[data-empty-title]", empty).textContent = raw ? "«" + raw + "» " + (list.getAttribute("data-where") || "в разделе") + " не нашлось" : "Под этот отбор ничего не попало";
@@ -752,6 +808,7 @@
           : "Снимите часть условий отбора или отправьте запрос: подберём.";
         addBtn.hidden = !raw; addBtn.textContent = "Добавить «" + (known ? known[0] : raw) + "» в запрос";
       }
+      drawX();
     };
     q.addEventListener("input", apply);
     var reset = $("[data-reset]");
@@ -762,7 +819,7 @@
     });
     $("[data-empty-add]", empty).addEventListener("click", function () {
       var raw = q.value.trim(); if (!raw) return;
-      var r = bulkAdd(raw); say(r.text); rfqOpen();
+      loadX(function () { var r = bulkAdd(raw); say(r.text); rfqOpen(); });
     });
     var toggle = function (attr, key) {
       $$("[" + attr + "]").forEach(function (c) {
@@ -904,6 +961,22 @@
     };
     requestAnimationFrame(tick);
   });
+
+  // ---------- фото из каталога крупнее ----------
+  var zoom = $("#zoom");
+  if (zoom && zoom.showModal) {
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest("[data-zoom]") : null;
+      if (b) {
+        var im = $("img", b);
+        $("img", zoom).src = im.currentSrc || im.src;
+        $("[data-zoom-cap]", zoom).textContent = b.getAttribute("data-cap") || "";
+        zoom.showModal();
+        return;
+      }
+      if (e.target === zoom || (e.target.closest && e.target.closest("[data-zoom-x]"))) zoom.close();
+    });
+  }
 
   window.__bulk = { parseLine: parseLine };   // для проверки разбора
   rfqDraw();

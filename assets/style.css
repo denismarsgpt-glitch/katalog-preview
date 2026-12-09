@@ -1211,7 +1211,7 @@ input[type=file] { font: 400 14px/1.4 var(--body); color: var(--muted); }
 /* ---------- раздел DINSE: оглавление /dinse/ и страницы групп изделий, вт 08.12.2026 ----------
    Оглавление устроено как раздел сайта: сцена, строка поиска, слева разделы, справа группы изделий строками. */
 .dx-hero h1 { font-size: 0; line-height: 0; }
-.dx-logo { display: block; width: clamp(200px, 25vw, 340px); height: auto; }
+.dx-logo { display: block; width: var(--hl, clamp(200px, 25vw, 340px)); height: auto; }
 .dx-hero p { max-width: 50ch; }
 .dxi-list { padding-top: clamp(36px, 4vw, 64px); }
 .dxi .cat { padding-top: 0; }
@@ -1234,16 +1234,31 @@ input[type=file] { font: 400 14px/1.4 var(--body); color: var(--muted); }
 /* страница группы: таблицы с фото у каждой строки */
 .dx-head { display: grid; gap: 14px; max-width: 1040px; padding: clamp(20px, 2.6vw, 36px) 0 6px; }
 .dx-brand { justify-self: start; display: block; padding: 4px 0; }
-.dx-brand img { width: 104px; height: auto; }
+.dx-brand img { height: auto; }     /* ширина — из атрибута width у логотипа марки: DINSE 104, ESAB 78 */
 .dx-head h1 { font-size: clamp(30px, 3.6vw, 52px); line-height: 1.05; letter-spacing: -.035em; }
 .dx-orig { font-size: 15px; color: var(--muted); }
 .dx-meta { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 14px; color: var(--muted); }
 .dx-meta b { color: var(--ink); }
+.dx-meta a { color: var(--ink); }
+.dx-sub { max-width: 62ch; font-size: clamp(17px, 1.45vw, 20px); line-height: 1.4; color: var(--text); text-wrap: pretty; }
 .dx-gal { display: flex; gap: 10px; margin-top: 18px; padding-bottom: 6px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 .dx-gi { flex: 0 0 auto; display: block; overflow: hidden; width: 176px; height: 132px; padding: 12px; border: 0; border-radius: 16px; background: var(--tile); cursor: zoom-in; scroll-snap-align: start; }
 /* блок фиксированной высоты, а не grid: в grid высота 100% у высокого рисунка не держится, и он вылезает из рамки */
 .dx-gi img, .dx-ph img, .dxr-ph img { display: block; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
 .dx-gi:hover, .dx-ph:hover { background: var(--line); }
+/* фото с подписью: что на нём (схема, конфигурация); полная подпись — в окне «крупнее» */
+.dx-gf { flex: 0 0 auto; display: grid; align-content: start; gap: 8px; width: 176px; margin: 0; scroll-snap-align: start; }
+.dx-gf figcaption { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; font-size: 13px; line-height: 1.35; color: var(--muted); }
+/* описание группы: абзацы, подзаголовки, списки */
+.dx-about { max-width: 74ch; padding-top: clamp(24px, 2.8vw, 40px); font-size: 16.5px; text-wrap: pretty; }
+.dx-about > * + * { margin-top: 12px; }
+.dx-about h3 { margin-top: 28px; font-size: 19px; line-height: 1.3; letter-spacing: -.01em; }
+.dx-about > h3 + * { margin-top: 8px; }
+.dx-about ul, .dx-about ol { display: grid; gap: 6px; margin-bottom: 0; padding-left: 1.3em; }
+.dx-about li { padding-left: 4px; }
+.dx-about ul > li::marker { color: var(--red); }
+.dx-about ol > li::marker { font: 600 15px var(--display); color: var(--red-ink); }
+.dx-about b { font-weight: 700; color: var(--ink); }
 .dx-block { padding-top: clamp(26px, 3vw, 44px); }
 .dx-block > h2 { font-size: clamp(22px, 2.2vw, 30px); }
 .dx-block > p { max-width: 70ch; margin: 6px 0 14px; font-size: 15px; color: var(--muted); }
@@ -1285,16 +1300,29 @@ table.dxt { width: 100%; border-collapse: collapse; font-size: 15px; line-height
 .dxt th, .dxt td { padding: 9px 18px 9px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .dxt thead th { padding-top: 10px; border-bottom-color: var(--ink); font-size: 13px; font-weight: 600; line-height: 1.25; color: var(--muted); }
 .dxt tbody th { font-weight: 600; color: var(--ink); }
-.dxt tbody tr:hover > * { background: #fafafb; }
+.dxt tbody tr:hover > * { background-color: #fafafb; }
 table.dxt-kv { max-width: 820px; }
 .dxt-kv tbody th { width: 40%; font-weight: 500; color: var(--muted); }
+/* группа строк («Высота стрелы A…, мм» над «макс.» и «мин.») и строка-заголовок внутри таблицы */
+.dxt tbody .dxt-g th { width: auto; padding-top: 18px; border-bottom-color: var(--line-strong); font-weight: 700; color: var(--ink); }
+.dxt tbody tr.dxt-g:hover > * { background: none; }
+.dxt tbody .dxt-h > * { font-size: 13px; font-weight: 600; color: var(--muted); }
+.dxt tbody .dxt-in > th { padding-left: 18px; }           /* строка группы — с отступом под подзаголовком */
+/* одно значение на несколько моделей: по центру скобки ├──┤ через все его столбцы, чтобы было видно, где она кончается */
+.dxt td.dxt-span { --y: calc(9px + .68em); text-align: center; background-repeat: no-repeat;
+  background-image: linear-gradient(var(--line-strong), var(--line-strong)), linear-gradient(var(--line-strong), var(--line-strong)), linear-gradient(var(--line-strong), var(--line-strong));
+  background-size: calc(100% - 18px) 1px, 1px 9px, 1px 9px;
+  background-position: 0 var(--y), 0 calc(var(--y) - 4px), calc(100% - 18px) calc(var(--y) - 4px); }
+.dxt td.dxt-span > span { padding: 0 10px; background-color: var(--white); }
+.dxt tbody tr:hover td.dxt-span > span { background-color: #fafafb; }
+.dxt-cols { display: none; }
 .dx-spec .dx-notes { max-width: 820px; }
 
 /* вход в раздел с других страниц и результаты общего поиска */
 .dx-banner { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 30px; align-items: center; margin-top: 16px; padding: 22px 26px 22px 30px; border-radius: 20px;
   background: var(--ink); color: var(--white); text-decoration: none; }
 .dx-banner:hover { background: #262a33; color: var(--white); }
-.dx-banner-logo { grid-row: 1 / 3; width: 132px; height: auto; }
+.dx-banner-logo { grid-row: 1 / 3; width: var(--lw, 132px); height: auto; }     /* --lw: у логотипа ESAB, он почти квадратный */
 .dx-banner b { grid-column: 2; align-self: end; font-size: clamp(19px, 1.7vw, 24px); line-height: 1.2; letter-spacing: -.02em; }
 .dx-banner > span:not(.dx-banner-go) { grid-column: 2; align-self: start; font-size: 15px; color: rgba(255, 255, 255, .8); }
 .dx-banner-go { grid-column: 3; grid-row: 1 / 3; display: inline-flex; align-items: center; gap: 8px; padding: 0 22px; min-height: 52px; border-radius: var(--r-ctl);
@@ -1337,7 +1365,17 @@ table.dxt-kv { max-width: 820px; }
   .dxt:not(.dxt-kv) tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
   .dxt:not(.dxt-kv) th, .dxt:not(.dxt-kv) td { padding: 1px 0; border: 0; }
   .dxt:not(.dxt-kv) tbody th { padding-bottom: 4px; }
+  .dxt:not(.dxt-kv) tr.dxt-g { padding: 20px 0 2px; border-bottom: 0; }
+  .dxt:not(.dxt-kv) tr.dxt-g th { padding: 0; font-size: 15.5px; }
+  .dxt:not(.dxt-kv) tr.dxt-in { padding-left: 16px; }
+  .dxt:not(.dxt-kv) tbody .dxt-in > th { padding-left: 0; }
+  .dx-gf { width: 148px; }
+  .dx-gf .dx-gi { width: 148px; height: 112px; }
+  .dx-about { font-size: 16px; }
   .dxt td[data-l]::before { content: attr(data-l) ": "; font-size: 13px; color: var(--muted); }
+  .dxt td.dxt-span { text-align: left; background-image: none; }
+  .dxt-cols { display: block; margin: 6px 0 -4px; font-size: 14px; color: var(--muted); }
+  .dxt td.dxt-span > span { padding: 0; background-color: transparent; }
   .dxt-kv th, .dxt-kv td { padding-right: 12px; }
   .dxt-kv tbody th { width: 44%; font-size: 14px; }
   .dx-nav { grid-template-columns: 1fr; }
@@ -1345,7 +1383,7 @@ table.dxt-kv { max-width: 820px; }
   .dx-nav .dx-nav-up { text-align: left; }
   .dx-banner { grid-template-columns: 1fr; gap: 8px; padding: 20px 18px; }
   .dx-banner-logo, .dx-banner b, .dx-banner > span:not(.dx-banner-go), .dx-banner-go { grid-column: 1; grid-row: auto; }
-  .dx-banner-logo { width: 112px; margin-bottom: 6px; }
+  .dx-banner-logo { width: calc(var(--lw, 132px) * .85); margin-bottom: 6px; }
   .dx-banner-go { justify-self: start; margin-top: 8px; }
 }
 @media (max-width: 560px) {

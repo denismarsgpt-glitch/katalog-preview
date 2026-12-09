@@ -179,9 +179,10 @@
   var LOOK = { "в": "b", "т": "t", "а": "a", "с": "c", "е": "e", "о": "o", "м": "m", "к": "k", "р": "p", "х": "x", "н": "h" };
   var sq = function (s) { return String(s || "").toLowerCase().replace(/[втасеомкрхн]/g, function (c) { return LOOK[c]; }).replace(/[^0-9a-z]/g, ""); };
   // ---------- одна нормализация для поиска, подсказок и разбора списка ----------
-  // ё -> е; «1,2» -> «1.2»; в словах с цифрами кириллица-двойник -> латиница («В220352SВ» = «B220352SB»)
+  // ё -> е; «1,2» -> «1.2»; «2×210» -> «2x210» (так набирают с клавиатуры); в словах с цифрами кириллица-двойник -> латиница
+  // («В220352SВ» = «B220352SB»). Тире в диапазонах («1,0–1,6» и «1,0-1,6») сравнивает поиск без знаков (flat)
   var nrm = function (s) {
-    return String(s || "").toLowerCase().replace(/ё/g, "е").replace(/(\d),(?=\d)/g, "$1.").replace(/([а-я]{3,})(\d)/g, "$1 $2").split(/(\s+)/).map(function (w) {
+    return String(s || "").toLowerCase().replace(/ё/g, "е").replace(/×/g, "x").replace(/(\d),(?=\d)/g, "$1.").replace(/([а-я]{3,})(\d)/g, "$1 $2").split(/(\s+)/).map(function (w) {
       return /\d/.test(w) ? w.replace(/[втасеомкрхн]/g, function (c) { return LOOK[c]; }) : w;
     }).join("");
   };

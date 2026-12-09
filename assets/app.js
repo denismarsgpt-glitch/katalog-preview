@@ -111,7 +111,7 @@
   var lastSent = "";
   var rfqOpen = function (focusList, photo) {
     if (!dlg || !dlg.showModal) return;
-    loadX();   // список, вставленный в окне, разбираем и по разделу DINSE
+    loadX();   // список, вставленный в окне, разбираем и по разделам марок
     $("[data-rfq-main]", dlg).hidden = false; $("[data-rfq-foot]", dlg).hidden = false; $("[data-rfq-done]", dlg).hidden = true;
     var last = $("[data-rfq-last]", dlg);
     if (last) {
@@ -215,29 +215,39 @@
     return INDEX;
   };
   var catOf = function (art) { return index()[sq(art)] || null; };
-  // ---------- раздел DINSE: его позиции лежат своим файлом, грузим, когда начали искать или вставлять список ----------
-  // window.CATX — как window.CAT, плюс якорь строки и фото: [артикул, название, "", [обозначение], страница, якорь, фото]
-  var XQ = null, XFAIL = false, XIDX = null, XALL = null;
-  var loadX = function (cb) {
-    if (window.CATX || XFAIL) { if (cb) cb(); return; }
-    if (XQ) { if (cb) XQ.push(cb); return; }
-    XQ = cb ? [cb] : [];
-    var s = document.createElement("script");
-    s.src = ROOT + "assets/dinse.js"; s.async = true;
-    var done = function () { INDEX = null; XIDX = null; XALL = null; var q = XQ; XQ = null; q.forEach(function (f) { f(); }); };
-    s.onload = done;
-    s.onerror = function () { XFAIL = true; done(); };
-    document.head.appendChild(s);
+  // ---------- разделы марок (DINSE и другие): позиции каждой марки лежат своим файлом assets/x-<марка>.js ----------
+  // грузим, когда начали искать или вставлять список; на главной раздела марки — только её файл.
+  // window.CATX — как window.CAT, плюс якорь строки, фото и марка: [артикул, название, "", [обозначение], страница, якорь, фото, марка, имя марки]
+  var XSRC = (document.documentElement.getAttribute("data-x") || "").split(" ").filter(Boolean);
+  var XST = {}, XQ = [], XIDX = null, XALL = {};   // XST[марка]: 1 — грузится, 2 — пришёл, 3 — не загрузился
+  var xReady = function (only) { return (only ? [only] : XSRC).every(function (k) { return XST[k] > 1; }); };
+  var xFlush = function () {
+    var now = XQ.filter(function (w) { return xReady(w.only); });
+    XQ = XQ.filter(function (w) { return !xReady(w.only); });
+    now.forEach(function (w) { w.f(); });
+  };
+  var loadX = function (cb, only) {
+    if (cb) XQ.push({ f: cb, only: only });
+    (only ? [only] : XSRC).forEach(function (k) {
+      if (XST[k]) return;
+      XST[k] = 1;
+      var s = document.createElement("script");
+      s.src = ROOT + "assets/x-" + k + ".js"; s.async = true;
+      s.onload = function () { XST[k] = 2; INDEX = null; XIDX = null; XALL = {}; xFlush(); };
+      s.onerror = function () { XST[k] = 3; xFlush(); };
+      document.head.appendChild(s);
+    });
+    xFlush();
   };
   var flat = function (s) { return nrm(s).replace(/[^0-9a-zа-я]/g, ""); };
   var mkHit = function (c) {
     var al = (c[3] || []).join(" "), hay = nrm(c[0] + " " + c[1] + " " + (c[2] || "") + " " + al);
-    return { art: c[0], name: c[1], url: c[4] || "", anc: c[5] || "", img: c[6] || "", hay: hay, fh: hay.replace(/[^0-9a-zа-я ]/g, ""), f: flat(c[0]) + " " + flat(c[2]) + " " + flat(al) };
+    return { art: c[0], name: c[1], url: c[4] || "", anc: c[5] || "", img: c[6] || "", brand: c[8] || "", hay: hay, fh: hay.replace(/[^0-9a-zа-я ]/g, ""), f: flat(c[0]) + " " + flat(c[2]) + " " + flat(al) };
   };
   var isHit = function (it, words, fl) {
     return (words.length && words.every(function (w) { return wordHit(it.hay, it.fh, w); })) || (fl.length > 2 && /\d/.test(fl) && it.f.indexOf(fl) > -1);
   };
-  // позиции DINSE без своей карточки: у тех, что с карточкой, поиск ведёт в карточку
+  // позиции разделов марок без своей карточки: у тех, что с карточкой, поиск ведёт в карточку
   var xIdx = function () {
     if (XIDX || !window.CATX) return XIDX || [];
     var have = {};
@@ -245,11 +255,11 @@
     XIDX = window.CATX.filter(function (c) { return !have[sq(c[0])]; }).map(mkHit);
     return XIDX;
   };
-  // на странице раздела DINSE ищем по всем его позициям: и с карточкой, и без
-  var xAll = function () {
-    if (XALL || !window.CATX) return XALL || [];
-    XALL = window.CATX.map(mkHit);
-    return XALL;
+  // на главной раздела марки ищем по всем её позициям: и с карточкой, и без
+  var xAll = function (brand) {
+    if (XALL[brand] || !window.CATX) return XALL[brand] || [];
+    XALL[brand] = window.CATX.filter(function (c) { return c[7] === brand; }).map(mkHit);
+    return XALL[brand];
   };
   var fmt = function (n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0"); };
   var hrefOf = function (it) { return it.url ? ROOT + it.url + IDX + (it.anc ? "#" + it.anc : "") : ROOT + "katalog/" + IDX + "?q=" + encodeURIComponent(it.art); };
@@ -693,8 +703,8 @@
       var words = wordsOf(raw), fl = flat(raw), hits = [], i;
       for (i = 0; i < idx.length && hits.length < 6; i++) if (isHit(idx[i], words, fl)) hits.push(idx[i]);
       if (hits.length < 6) {
-        // позиции DINSE подгружаются с первым поиском: подсказки дорисуем, когда они придут
-        if (!window.CATX && !XFAIL) loadX(function () { if (input.value.trim() === raw && !box.hidden) draw(); });
+        // позиции разделов марок подгружаются с первым поиском: подсказки дорисуем, когда они придут
+        if (!xReady()) loadX(function () { if (input.value.trim() === raw && !box.hidden) draw(); });
         var xi = xIdx();
         for (i = 0; i < xi.length && hits.length < 6; i++) if (isHit(xi[i], words, fl)) hits.push(xi[i]);
       }
@@ -748,22 +758,23 @@
   if (list) {
     var q = $("[data-q]"), count = $("[data-count]"), empty = $("[data-empty]"), fh = $("[data-found]");
     var xbox = $("[data-xres]"), spisok = $("#spisok"), lastShown = 0;
-    // что нашлось среди позиций DINSE: строки ведут к своей строке таблицы на странице группы
+    // что нашлось в разделах марок: строки ведут к своей строке таблицы на странице группы
     var drawX = function () {
       if (!xbox) return;
       var raw = q.value.trim();
       if (!raw) { xbox.hidden = true; if (spisok) spisok.hidden = false; return; }
-      if (!window.CATX && !XFAIL) { loadX(drawX); return; }
-      var words = wordsOf(raw), fl = flat(raw), xi = xbox.hasAttribute("data-xall") ? xAll() : xIdx(), hits = [], MAX = 60;
+      var only = xbox.getAttribute("data-xall") || undefined;   // на главной раздела марки — только её позиции
+      if (!xReady(only)) { loadX(drawX, only); return; }
+      var words = wordsOf(raw), fl = flat(raw), xi = only ? xAll(only) : xIdx(), hits = [], MAX = 60;
       for (var i = 0; i < xi.length; i++) if (isHit(xi[i], words, fl)) hits.push(xi[i]);
       xbox.hidden = !hits.length;
       if (spisok) spisok.hidden = !lastShown && hits.length > 0;
       if (!hits.length) return;
       $("[data-xres-n]", xbox).textContent = hits.length;
       $("[data-xres-list]", xbox).innerHTML = hits.slice(0, MAX).map(function (it) {
-        return '<div class="row row-buy row-x"><span class="row-ico">' + (it.img ? '<img src="' + ROOT + "assets/img/dinse/" + esc(it.img) + '" alt="" loading="lazy">' : "") + "</span>" +
+        return '<div class="row row-buy row-x"><span class="row-ico">' + (it.img ? '<img src="' + ROOT + "assets/img/" + esc(it.img) + '" alt="" loading="lazy">' : "") + "</span>" +
           '<span class="row-code"><span class="row-art' + (cc(it.art) === "num" ? "" : " txt") + '">' + esc(it.art) + "</span></span>" +
-          '<span class="row-name"><a href="' + hrefOf(it) + '">' + esc(it.name) + "</a></span><span class=\"row-side\">DINSE</span>" +
+          '<span class="row-name"><a href="' + hrefOf(it) + '">' + esc(it.name) + "</a></span><span class=\"row-side\">" + esc(it.brand) + "</span>" +
           '<span class="addbox"><input class="addq" type="number" min="1" value="1" inputmode="numeric" aria-label="Количество, шт."><button type="button" class="add" data-add="' +
           esc(it.art) + '" data-name="' + esc(it.name) + '">В запрос</button></span></div>';
       }).join("") + (hits.length > MAX ? '<p class="xres-more">Показаны первые ' + MAX + " из " + hits.length + ". Уточните запрос: добавьте обозначение или размер.</p>" : "");
@@ -798,7 +809,7 @@
           if (ok && state.metal) ok = (" " + r.getAttribute("data-metal") + " ").indexOf(" " + state.metal + " ") > -1;
           if (ok && state.two) ok = r.hasAttribute("data-two");
           r.hidden = !ok;
-          // строка может стоять за несколько позиций (группа изделий в разделе DINSE): их число в data-n
+          // строка может стоять за несколько позиций (группа изделий в разделе марки): их число в data-n
           if (ok) { vis++; n += r.hasAttribute("data-n") ? +r.getAttribute("data-n") : 1; }
         });
         $$("[data-sub]", g).forEach(function (s) { s.hidden = !$(".row:not([hidden])", s); });   // подзаголовок без строк не показываем

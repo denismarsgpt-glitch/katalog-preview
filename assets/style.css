@@ -1352,6 +1352,7 @@ table.dxt-kv { max-width: 820px; }
   .dx tbody tr:target td { background: none; }
   .dx td { grid-column: 2; padding: 0; border: 0; text-align: left; }
   .dx td:empty { display: none; }
+  .dx td:has(> .dx-none:only-child) { display: none; }     /* «без артикула» уже сказано под названием */
   .dx .dx-c-ph { grid-column: 1; grid-row: 1 / span 8; }
   .dx-ph, .dx-noph { width: 76px; height: 64px; }
   .dx td[data-l]::before { content: attr(data-l) ": "; font-size: 13px; font-weight: 500; color: var(--muted); }
